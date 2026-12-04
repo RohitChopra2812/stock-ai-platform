@@ -1,9 +1,9 @@
 package com.stockai.stock_ai_platform.scheduler;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -47,7 +47,10 @@ public void refreshAllPrices() {
 
     for (Stock stock : stocks) {
         try {
-            BigDecimal price = alpacaClient.getLatestPrice(stock.getSymbol());
+            AlpacaClient.AlpacaBarResponse bar = alpacaClient.getLatestBar(stock.getSymbol());
+            if (bar == null || bar.getBar() == null) continue;
+
+            BigDecimal price = bar.getBar().getClose();
 
             if (price.compareTo(BigDecimal.ZERO) > 0) {
                 LocalDateTime now = LocalDateTime.now();
@@ -70,8 +73,7 @@ public void refreshAllPrices() {
                 redisTemplate.opsForValue().set(
                         PRICE_CACHE_KEY + stock.getSymbol(),
                         priceDto,
-                        CACHE_TTL_MINUTES,
-                        TimeUnit.MINUTES
+                        Duration.ofMinutes(CACHE_TTL_MINUTES)
                 );
 
                 log.debug("Refreshed price for {}: {}", stock.getSymbol(), price);

@@ -99,6 +99,7 @@ Client → Spring Boot API
 |--------|----------|-------------|
 | GET | `/api/stocks/search?query=AAPL` | Search stocks |
 | GET | `/api/stocks/{symbol}/price` | Get real-time price |
+| GET | `/api/stocks/{symbol}/history` | Get full price history |
 | GET | `/api/stocks/{symbol}/news` | Fetch and analyze news |
 | POST | `/api/stocks/watchlist` | Add stock to watchlist |
 | GET | `/api/stocks/watchlist` | Get watchlist |
@@ -154,3 +155,23 @@ src/main/java/com/stockai/stock_ai_platform/
 ├── security/        # JWT filter and utilities
 └── service/         # Business logic
 ```
+
+## Future Scope
+
+### Price History Audit & Analytics
+- `price_snapshots` already stores every price fetch with volume and timestamp — the data layer is complete
+- Planned: `GET /api/stocks/{symbol}/history?from=&to=` with date range filtering
+- Planned: Aggregated OHLCV endpoints (hourly/daily candlestick data) for charting
+- Planned: Price change % and volatility metrics derived from snapshot history
+
+### Embedding Model Upgrade
+- `EmbeddingService` currently uses a custom hash-based algorithm (lexical overlap only)
+- Planned: Replace with a real pretrained model (e.g. `all-MiniLM-L6-v2` via ONNX Runtime) for true semantic similarity in document RAG queries
+
+### Alert Notifications
+- `PriceAlert` marks alerts as `triggered` in the DB but sends no notification
+- Planned: Email (via Spring Mail) or WebSocket push when an alert fires
+
+### Price History Chart API
+- Expose `price_snapshots` as a time-series endpoint for frontend charting libraries
+- Planned: `GET /api/stocks/{symbol}/chart?interval=1h` returning bucketed OHLCV data

@@ -10,43 +10,37 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.Data;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class AlpacaClient {
 
-    @Value("${app.alpaca.api-key}")
-    private String apiKey;
+    private final WebClient webClient;
 
-    @Value("${app.alpaca.secret-key}")
-    private String secretKey;
+    public AlpacaClient(
+            @Value("${app.alpaca.api-key}") String apiKey,
+            @Value("${app.alpaca.secret-key}") String secretKey,
+            @Value("${app.alpaca.base-url}") String baseUrl) {
+        this.webClient = WebClient.builder()
+                .baseUrl(baseUrl)
+                .defaultHeader("APCA-API-KEY-ID", apiKey)
+                .defaultHeader("APCA-API-SECRET-KEY", secretKey)
+                .build();
+    }
 
-    @Value("${app.alpaca.base-url}")
-    private String baseUrl;
-
-    public BigDecimal getLatestPrice(String symbol) {
+    public AlpacaBarResponse getLatestBar(String symbol) {
         try {
-            AlpacaBarResponse response = WebClient.builder()
-                    .baseUrl(baseUrl)
-                    .build()
+            return webClient
                     .get()
                     .uri("/v2/stocks/{symbol}/bars/latest", symbol)
-                    .header("APCA-API-KEY-ID", apiKey)
-                    .header("APCA-API-SECRET-KEY", secretKey)
                     .retrieve()
                     .bodyToMono(AlpacaBarResponse.class)
                     .block();
-
-            if (response != null && response.getBar() != null) {
-                return response.getBar().getClose();
-            }
         } catch (Exception e) {
-            log.error("Failed to fetch price for {}: {}", symbol, e.getMessage());
+            log.error("Failed to fetch bar for {}: {}", symbol, e.getMessage());
         }
-        return BigDecimal.ZERO;
+        return null;
     }
 
     @Data

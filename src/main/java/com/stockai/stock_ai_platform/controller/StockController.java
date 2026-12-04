@@ -43,6 +43,12 @@ public class StockController {
         return ResponseEntity.ok(stockService.getPrice(symbol));
     }
 
+    @GetMapping("/{symbol}/history")
+    public ResponseEntity<ApiResponse<List<PriceDto>>> getPriceHistory(
+            @PathVariable String symbol) {
+        return ResponseEntity.ok(stockService.getPriceHistory(symbol));
+    }
+
     @PostMapping("/watchlist")
     public ResponseEntity<ApiResponse<WatchlistDto>> addToWatchlist(
             @AuthenticationPrincipal UserDetails userDetails,

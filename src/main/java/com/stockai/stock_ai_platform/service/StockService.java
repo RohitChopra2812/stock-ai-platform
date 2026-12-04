@@ -1,9 +1,9 @@
 package com.stockai.stock_ai_platform.service;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
@@ -62,7 +62,10 @@ public class StockService {
         Stock stock = stockRepository.findBySymbol(symbol.toUpperCase())
                 .orElseThrow(() -> new RuntimeException("Stock not found: " + symbol));
 
-        BigDecimal price = alpacaClient.getLatestPrice(symbol.toUpperCase());
+        AlpacaClient.AlpacaBarResponse bar = alpacaClient.getLatestBar(symbol.toUpperCase());
+        if(bar==null || bar.getBar() == null) throw new RuntimeException("Failed to fetch latest bar for: " + symbol);
+        BigDecimal price = bar.getBar().getClose();
+
 
         PriceSnapshot snapshot = PriceSnapshot.builder()
                 .stock(stock)
@@ -79,7 +82,7 @@ public class StockService {
                 .cached(false)
                 .build();
 
-        redisTemplate.opsForValue().set(cacheKey, priceDto, CACHE_TTL_MINUTES, TimeUnit.MINUTES);
+        redisTemplate.opsForValue().set(cacheKey, priceDto, Duration.ofMinutes(CACHE_TTL_MINUTES));
 
         return ApiResponse.success(priceDto);
     }
@@ -119,6 +122,25 @@ public class StockService {
 
         watchlistRepository.deleteByUserIdAndStockId(user.getId(), stock.getId());
         return ApiResponse.success("Stock removed from watchlist", null);
+    }
+
+    public ApiResponse<List<PriceDto>> getPriceHistory(String symbol) {
+        Stock stock = stockRepository.findBySymbol(symbol.toUpperCase())
+                .orElseThrow(() -> new RuntimeException("Stock not found: " + symbol));
+
+        List<PriceDto> history = priceSnapshotRepository
+                .findByStockIdOrderByFetchedAtDesc(stock.getId())
+                .stream()
+                .map(s -> PriceDto.builder()
+                        .symbol(stock.getSymbol())
+                        .name(stock.getName())
+                        .price(s.getPrice())
+                        .fetchedAt(s.getFetchedAt())
+                        .cached(false)
+                        .build())
+                .toList();
+
+        return ApiResponse.success(history);
     }
 
     public ApiResponse<List<WatchlistDto>> getWatchlist(String email) {
